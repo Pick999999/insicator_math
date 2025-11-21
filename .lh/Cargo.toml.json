@@ -3,11 +3,15 @@
     "activeCommit": 0,
     "commits": [
         {
-            "activePatchIndex": 0,
+            "activePatchIndex": 1,
             "patches": [
                 {
                     "date": 1763724773133,
                     "content": "Index: \n===================================================================\n--- \n+++ \n"
+                },
+                {
+                    "date": 1763766950530,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -4,8 +4,9 @@\n edition = \"2021\"\n \n description = \"A technical analysis indicator library for Rust: SMA, EMA, WMA, HMA, EHMA, MACD and more.\"\n license = \"MIT\"\n-repository = \"https://github.com/chaikaew902@gmail.com/indicator_math\"\n+repository = \"https://github.com/Pick999999/indicator_math\"\n documentation = \"https://docs.rs/indicator_math\"\n-homepage = \"https://github.com/chaikaew902@gmail.com/indicator_math\"\n+homepage = \"https://github.com/Pick999999/indicator_math\"\n readme = \"README.md\"\n+\n"
                 }
             ],
             "date": 1763724773132,
