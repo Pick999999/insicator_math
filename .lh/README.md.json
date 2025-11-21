@@ -1,0 +1,18 @@
+{
+    "sourceFile": "README.md",
+    "activeCommit": 0,
+    "commits": [
+        {
+            "activePatchIndex": 0,
+            "patches": [
+                {
+                    "date": 1763724812796,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n"
+                }
+            ],
+            "date": 1763724812796,
+            "name": "Commit-0",
+            "content": "# indicator_math\r\n\r\nRust technical analysis library: SMA, EMA, WMA, HMA, EHMA, MACD\r\n"
+        }
+    ]
+}
