@@ -1,6 +1,6 @@
 [package]
 name = "indicator_math"
-version = "0.5.0"
+version = "0.6.0"
 edition = "2021"
 
 description = "A technical analysis indicator library for Rust: SMA, EMA, WMA, HMA, EHMA, MACD and more."

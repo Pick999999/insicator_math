@@ -351,9 +351,13 @@ pub fn analyze_ema(candles: &[Candle], short_p: usize, long_p: usize) -> Vec<Ema
                 else { "Equal" },
 
             previous_color_back3:
-                if candles[i - 3].close > candles[i - 3].open { "Green" }
-                else if candles[i - 3].close < candles[i - 3].open { "Red" }
-                else { "Equal" },
+                if i >= 3 {
+                    if candles[i - 3].close > candles[i - 3].open { "Green" }
+                    else if candles[i - 3].close < candles[i - 3].open { "Red" }
+                    else { "Equal" }
+                } else {
+                    "Unknown"
+                },
 
             is_ema_short_turn_type_back1: back_turn(&short_turn_list, i, 1),
             is_ema_short_turn_type_back2: back_turn(&short_turn_list, i, 2),
