@@ -1,10 +1,7 @@
 // ============================================================
-//  Rust Indicator + EMA Analysis Library  (Single File lib.rs)
+// lib.rs — Full Technical Indicators + EMA Analysis
 // ============================================================
 
-// ---------------------------------------------
-// Struct หลัก
-// ---------------------------------------------
 #[derive(Debug, Clone, Copy)]
 pub struct Candle {
     pub time: u64,
@@ -20,22 +17,24 @@ pub struct ValueAtTime {
     pub value: f64,
 }
 
-// ---------------------------------------------
-// Extract & Wrap Utilities
-// ---------------------------------------------
+// ============================================================
+// Helper Functions
+// ============================================================
+
 fn extract_close(candles: &[Candle]) -> Vec<f64> {
     candles.iter().map(|c| c.close).collect()
 }
 
 fn wrap_output(candles: &[Candle], values: Vec<f64>) -> Vec<ValueAtTime> {
-    candles.iter().zip(values.iter()).map(|(c, v)| ValueAtTime { time: c.time, value: *v }).collect()
+    candles.iter().zip(values.iter())
+        .map(|(c, v)| ValueAtTime { time: c.time, value: *v })
+        .collect()
 }
 
 // ============================================================
-//                 INDICATORS (SMA, EMA, HMA, MACD)
+// SMA
 // ============================================================
 
-// -------------------- SMA --------------------
 pub fn sma(candles: &[Candle], period: usize) -> Vec<ValueAtTime> {
     let prices = extract_close(candles);
     let mut out = vec![f64::NAN; prices.len()];
@@ -52,14 +51,21 @@ pub fn sma(candles: &[Candle], period: usize) -> Vec<ValueAtTime> {
     wrap_output(candles, out)
 }
 
-// -------------------- EMA --------------------
+// ============================================================
+// EMA
+// ============================================================
+
 pub fn ema(candles: &[Candle], period: usize) -> Vec<ValueAtTime> {
     let prices = extract_close(candles);
     let mut out = vec![f64::NAN; prices.len()];
-    if period == 0 || prices.is_empty() { return wrap_output(candles, out); }
+
+    if period == 0 || prices.is_empty() {
+        return wrap_output(candles, out);
+    }
 
     let k = 2.0 / (period as f64 + 1.0);
     let mut prev = prices[0];
+
     for i in 0..prices.len() {
         if i < period - 1 {
             out[i] = f64::NAN;
@@ -76,10 +82,31 @@ pub fn ema(candles: &[Candle], period: usize) -> Vec<ValueAtTime> {
     wrap_output(candles, out)
 }
 
-// -------------------- WMA Helper --------------------
+// ============================================================
+// WMA
+// ============================================================
+
+pub fn wma(candles: &[Candle], period: usize) -> Vec<ValueAtTime> {
+    let prices = extract_close(candles);
+    let mut out = vec![f64::NAN; prices.len()];
+    let denom = (period * (period + 1) / 2) as f64;
+
+    for i in period - 1..prices.len() {
+        let mut sum = 0.0;
+        for j in 0..period {
+            sum += prices[i - j] * (period - j) as f64;
+        }
+        out[i] = sum / denom;
+    }
+
+    wrap_output(candles, out)
+}
+
 fn wma_values(values: &[f64], period: usize) -> Vec<f64> {
     let mut out = vec![f64::NAN; values.len()];
-    if period == 0 || values.len() < period { return out; }
+    if period == 0 || values.len() < period {
+        return out;
+    }
 
     let denom = (period * (period + 1) / 2) as f64;
 
@@ -90,17 +117,18 @@ fn wma_values(values: &[f64], period: usize) -> Vec<f64> {
         }
         out[i] = sum / denom;
     }
+
     out
 }
 
-// -------------------- WMA --------------------
-pub fn wma(candles: &[Candle], period: usize) -> Vec<ValueAtTime> {
-    wrap_output(candles, wma_values(&extract_close(candles), period))
-}
+// ============================================================
+// HMA
+// ============================================================
 
-// -------------------- HMA --------------------
 pub fn hma(candles: &[Candle], period: usize) -> Vec<ValueAtTime> {
-    if period < 2 { return wrap_output(candles, vec![f64::NAN; candles.len()]); }
+    if period < 2 {
+        return wrap_output(candles, vec![f64::NAN; candles.len()]);
+    }
 
     let prices = extract_close(candles);
     let half = period / 2;
@@ -110,17 +138,21 @@ pub fn hma(candles: &[Candle], period: usize) -> Vec<ValueAtTime> {
     let w2 = wma_values(&prices, period);
 
     let diff: Vec<f64> = w1.iter().zip(w2.iter()).map(|(a, b)| 2.0 * a - b).collect();
+    let h = wma_values(&diff, sqrt_n);
 
-    wrap_output(candles, wma_values(&diff, sqrt_n))
+    wrap_output(candles, h)
 }
 
-// -------------------- EHMA --------------------
-pub fn ehma(candles: &[Candle], period: usize) -> Vec<ValueAtTime> {
-    let ema_vals: Vec<f64> = ema(candles, period).iter().map(|v| v.value).collect();
+// ============================================================
+// EHMA = HMA of EMA
+// ============================================================
 
-    let temp: Vec<Candle> = candles.iter().zip(ema_vals.iter()).map(|(c, v)| Candle {
-        time: c.time, open: c.open, high: c.high, low: c.low, close: *v
-    }).collect();
+pub fn ehma(candles: &[Candle], period: usize) -> Vec<ValueAtTime> {
+    let ema_vals: Vec<f64> = ema(candles, period).iter().map(|x| x.value).collect();
+
+    let temp: Vec<Candle> = candles.iter().zip(ema_vals.iter())
+        .map(|(c, v)| Candle { time: c.time, open: c.open, high: c.high, low: c.low, close: *v })
+        .collect();
 
     hma(&temp, period)
 }
@@ -128,6 +160,7 @@ pub fn ehma(candles: &[Candle], period: usize) -> Vec<ValueAtTime> {
 // ============================================================
 // MACD
 // ============================================================
+
 pub struct MacdResult {
     pub macd: Vec<ValueAtTime>,
     pub signal: Vec<ValueAtTime>,
@@ -140,12 +173,11 @@ pub fn macd(candles: &[Candle], fast: usize, slow: usize, signal_p: usize) -> Ma
 
     let macd_line: Vec<f64> = ema_fast.iter().zip(ema_slow.iter()).map(|(f, s)| f - s).collect();
 
-    let temp: Vec<Candle> = candles.iter().zip(macd_line.iter()).map(|(c, v)| Candle {
-        time: c.time, open: c.open, high: c.high, low: c.low, close: *v
-    }).collect();
+    let temp: Vec<Candle> = candles.iter().zip(macd_line.iter())
+        .map(|(c, v)| Candle { time: c.time, open: c.open, high: c.high, low: c.low, close: *v })
+        .collect();
 
     let signal_line: Vec<f64> = ema(&temp, signal_p).iter().map(|v| v.value).collect();
-
     let hist: Vec<f64> = macd_line.iter().zip(signal_line.iter()).map(|(m, s)| m - s).collect();
 
     MacdResult {
@@ -156,10 +188,45 @@ pub fn macd(candles: &[Candle], fast: usize, slow: usize, signal_p: usize) -> Ma
 }
 
 // ============================================================
-//   EMA Analysis Struct & Function (รวมตามที่สั่ง)
+// EMA Analysis
 // ============================================================
 
-#[derive(Debug, Clone)]
+fn slope(v1: f64, v2: f64) -> f64 {
+    v2 - v1
+}
+
+fn slope_direction(v: f64) -> &'static str {
+    if v > 0.0 { "Up" }
+    else if v < 0.0 { "Down" }
+    else { "Parallel" }
+}
+
+fn turn_type(prev: f64, now: f64, next: f64) -> &'static str {
+    if prev > now && next > now { "TurnUp" }
+    else if prev < now && next < now { "TurnDown" }
+    else { "None" }
+}
+
+fn ema_position(c: &Candle, v: f64) -> &'static str {
+    if v > c.high { "AboveCandle" }
+    else if v < c.low { "BelowCandle" }
+    else { "InsideCandle" }
+}
+
+fn ema_above(short: f64, long: f64) -> &'static str {
+    if short > long { "ShortAbove" }
+    else if short < long { "LongAbove" }
+    else { "Equal" }
+}
+
+fn back_turn(list: &[&'static str], idx: usize, back: usize) -> &'static str {
+    if idx >= back { list[idx - back] } else { "None" }
+}
+
+// ============================================================
+// Output Struct ของ Analysis
+// ============================================================
+
 pub struct EmaAnalysis {
     pub time_candle: u64,
     pub color_candle: &'static str,
@@ -182,102 +249,119 @@ pub struct EmaAnalysis {
     pub distance_from_cut_point: usize,
 
     pub previous_color_back1: &'static str,
-    pub previous_color_back2: &'static str,
-}
+    pub previous_color_back3: &'static str,
 
-// ---------------------------------------------
-// Helper Functions
-// ---------------------------------------------
-fn candle_color(c: &Candle) -> &'static str {
-    if c.close > c.open { "Green" }
-    else if c.close < c.open { "Red" }
-    else { "Equal" }
-}
+    pub is_ema_short_turn_type_back1: &'static str,
+    pub is_ema_short_turn_type_back2: &'static str,
+    pub is_ema_short_turn_type_back3: &'static str,
+    pub is_ema_short_turn_type_back4: &'static str,
 
-fn slope(a: f64, b: f64) -> f64 {
-    b - a
-}
-
-fn slope_dir(v: f64) -> &'static str {
-    if v > 0.0 { "Up" }
-    else if v < 0.0 { "Down" }
-    else { "Parallel" }
-}
-
-fn turn_type(prev: f64, curr: f64, next: f64) -> &'static str {
-    if curr > prev && curr > next { "TurnDown" }
-    else if curr < prev && curr < next { "TurnUp" }
-    else { "None" }
-}
-
-fn position(ema: f64, candle: &Candle) -> &'static str {
-    if ema > candle.high { "Above" }
-    else if ema < candle.low { "Below" }
-    else { "Inside" }
-}
-
-fn cut_type(short_prev: f64, short_curr: f64, long_prev: f64, long_curr: f64) -> &'static str {
-    if short_prev < long_prev && short_curr > long_curr { "GoldenCross" }
-    else if short_prev > long_prev && short_curr < long_curr { "DeathCross" }
-    else { "None" }
+    pub ema_above: &'static str,
+    pub ema_above_diff: f64,
 }
 
 // ============================================================
-//  ฟังก์ชันวิเคราะห์ EMA แบบรวม (Short + Long)
+// Main Analysis Function
 // ============================================================
-pub fn analyze_ema(candles: &[Candle], ema_short: &[ValueAtTime], ema_long: &[ValueAtTime]) 
-    -> Vec<EmaAnalysis> 
-{
+
+pub fn analyze_ema(candles: &[Candle], short_p: usize, long_p: usize) -> Vec<EmaAnalysis> {
+    let ema_short = ema(candles, short_p);
+    let ema_long = ema(candles, long_p);
+
     let mut out = vec![];
 
-    let mut last_turn_short = 0usize;
-    let mut last_turn_long = 0usize;
-    let mut last_cut = 0usize;
+    let mut last_turn_short = 0;
+    let mut last_turn_long = 0;
+    let mut last_cut = 0;
 
-    for i in 2..candles.len() {
+    let mut short_turn_list = vec!["None"; candles.len()];
+
+    for i in 2..candles.len() - 1 {
         let c = &candles[i];
 
-        // slope
-        let ss = slope(ema_short[i - 1].value, ema_short[i].value);
-        let ls = slope(ema_long[i - 1].value, ema_long[i].value);
+        // slopes
+        let slope_short = slope(ema_short[i - 1].value, ema_short[i].value);
+        let slope_long = slope(ema_long[i - 1].value, ema_long[i].value);
 
-        // turn
-        let turn_s = turn_type(ema_short[i - 1].value, ema_short[i].value, ema_short[i + 1 - 1].value);
-        if turn_s != "None" { last_turn_short = i; }
-
-        let turn_l = turn_type(ema_long[i - 1].value, ema_long[i].value, ema_long[i + 1 - 1].value);
-        if turn_l != "None" { last_turn_long = i; }
-
-        // cross
-        let c_type = cut_type(
-            ema_short[i - 1].value, ema_short[i].value,
-            ema_long[i - 1].value, ema_long[i].value
+        // turn type short
+        let turn_s = turn_type(
+            ema_short[i - 1].value,
+            ema_short[i].value,
+            ema_short[i + 1].value,
         );
-        if c_type != "None" { last_cut = i; }
+
+        short_turn_list[i] = turn_s;
+
+        if turn_s != "None" {
+            last_turn_short = i;
+        }
+
+        // turn long
+        let turn_l = turn_type(
+            ema_long[i - 1].value,
+            ema_long[i].value,
+            ema_long[i + 1].value,
+        );
+
+        if turn_l != "None" {
+            last_turn_long = i;
+        }
+
+        // ema cut
+        let cut = if ema_short[i - 1].value < ema_long[i - 1].value &&
+                     ema_short[i].value > ema_long[i].value {
+            "GoldenCross"
+        } else if ema_short[i - 1].value > ema_long[i - 1].value &&
+                    ema_short[i].value < ema_long[i].value {
+            "DeathCross"
+        } else {
+            "None"
+        };
+
+        if cut != "None" {
+            last_cut = i;
+        }
 
         out.push(EmaAnalysis {
             time_candle: c.time,
-            color_candle: candle_color(c),
+            color_candle: if c.close > c.open { "Green" }
+                          else if c.close < c.open { "Red" }
+                          else { "Equal" },
 
             ema_short_value: ema_short[i].value,
-            ema_short_slope_value: ss,
-            ema_short_slope_direction: slope_dir(ss),
+            ema_short_slope_value: slope_short,
+            ema_short_slope_direction: slope_direction(slope_short),
             is_ema_short_turn_type: turn_s,
             short_distance_from_last_turn: i - last_turn_short,
-            position_short: position(ema_short[i].value, c),
+            position_short: ema_position(c, ema_short[i].value),
 
             ema_long_value: ema_long[i].value,
-            ema_long_slope_value: ls,
-            ema_long_slope_direction: slope_dir(ls),
+            ema_long_slope_value: slope_long,
+            ema_long_slope_direction: slope_direction(slope_long),
             is_ema_long_turn_type: turn_l,
             long_distance_from_last_turn: i - last_turn_long,
-            position_long: position(ema_long[i].value, c),
+            position_long: ema_position(c, ema_long[i].value),
 
-            is_ema_cut_type: c_type,
+            is_ema_cut_type: cut,
             distance_from_cut_point: i - last_cut,
 
-            previous_color_back1: candle_color(&candles[i - 1]),
-            previous_color_back2: candle_color(&candles[i - 2]),
+            previous_color_back1:
+                if candles[i - 1].close > candles[i - 1].open { "Green" }
+                else if candles[i - 1].close < candles[i - 1].open { "Red" }
+                else { "Equal" },
+
+            previous_color_back3:
+                if candles[i - 3].close > candles[i - 3].open { "Green" }
+                else if candles[i - 3].close < candles[i - 3].open { "Red" }
+                else { "Equal" },
+
+            is_ema_short_turn_type_back1: back_turn(&short_turn_list, i, 1),
+            is_ema_short_turn_type_back2: back_turn(&short_turn_list, i, 2),
+            is_ema_short_turn_type_back3: back_turn(&short_turn_list, i, 3),
+            is_ema_short_turn_type_back4: back_turn(&short_turn_list, i, 4),
+
+            ema_above: ema_above(ema_short[i].value, ema_long[i].value),
+            ema_above_diff: ema_short[i].value - ema_long[i].value,
         });
     }
 
