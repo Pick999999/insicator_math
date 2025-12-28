@@ -9,3 +9,5 @@ let analysis = analyze_ema(&candles, &ema_s, &ema_l);
 println!("{:#?}", analysis[50]);
 "# insicator_math" 
 # indicator_math
+
+เพิ่ม get_action_by_simple 

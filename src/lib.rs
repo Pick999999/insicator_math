@@ -392,3 +392,100 @@ pub fn get_action_by_simple(results: &[EmaAnalysis], index: usize) -> &'static s
         "none"
     }
 }
+
+// ============================================================
+// Unit Tests
+// ============================================================
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // ฟังก์ชันช่วยสร้างข้อมูล Candle จำลอง
+    fn mock_candles() -> Vec<Candle> {
+        vec![
+            Candle { time: 1, open: 10.0, high: 15.0, low: 9.0, close: 12.0 }, // 0
+            Candle { time: 2, open: 12.0, high: 18.0, low: 11.0, close: 15.0 }, // 1
+            Candle { time: 3, open: 15.0, high: 20.0, low: 14.0, close: 18.0 }, // 2
+            Candle { time: 4, open: 18.0, high: 25.0, low: 17.0, close: 22.0 }, // 3
+            Candle { time: 5, open: 22.0, high: 30.0, low: 21.0, close: 28.0 }, // 4
+            Candle { time: 6, open: 28.0, high: 35.0, low: 27.0, close: 32.0 }, // 5
+        ]
+    }
+
+    #[test]
+    fn test_analyze_ema_length() {
+        let candles = mock_candles();
+        // วิเคราะห์ด้วย period สั้นๆ เพื่อให้ครอบคลุมจำนวนแท่งที่มี
+        let results = analyze_ema(&candles, 2, 4);
+        
+        // ตรวจสอบว่ามีข้อมูลออกมาจริง (ผลลัพธ์จาก analyze_ema จะเริ่มที่ index 2 ถึง n-1)
+        assert!(!results.is_empty());
+    }
+
+    #[test]
+    fn test_get_action_by_simple_call() {
+        // สร้างข้อมูลจำลองที่มีสถานะ ShortAbove
+        let mock_analysis = vec![
+            EmaAnalysis {
+                time_candle: 123456,
+                color_candle: "Green",
+                ema_short_value: 150.0,
+                ema_long_value: 100.0,
+                ema_above: "ShortAbove", // เงื่อนไขสำคัญ
+                // ส่วนที่เหลือใส่ค่าหลอกไว้
+                ema_short_slope_value: 0.0,
+                ema_short_slope_direction: "Up",
+                is_ema_short_turn_type: "None",
+                short_distance_from_last_turn: 0,
+                position_short: "AboveCandle",
+                ema_long_slope_value: 0.0,
+                ema_long_slope_direction: "Up",
+                is_ema_long_turn_type: "None",
+                long_distance_from_last_turn: 0,
+                position_long: "BelowCandle",
+                is_ema_cut_type: "None",
+                distance_from_cut_point: 0,
+                previous_color_back1: "Green",
+                previous_color_back3: "Green",
+                is_ema_short_turn_type_back1: "None",
+                is_ema_short_turn_type_back2: "None",
+                is_ema_short_turn_type_back3: "None",
+                is_ema_short_turn_type_back4: "None",
+                ema_above_diff: 50.0,
+            }
+        ];
+
+        let action = get_action_by_simple(&mock_analysis, 0);
+        assert_eq!(action, "call");
+    }
+
+    #[test]
+    fn test_get_action_by_simple_put() {
+        let mut mock_analysis = vec![];
+        // ลองสร้าง struct แบบย่อ (ถ้าไม่ได้ใช้ทุก field ในฟังก์ชัน)
+        // แต่ในที่นี้ต้องใส่ให้ครบตามโครงสร้าง EmaAnalysis
+        let analysis = EmaAnalysis {
+            time_candle: 0, color_candle: "", ema_short_value: 0.0, ema_short_slope_value: 0.0,
+            ema_short_slope_direction: "", is_ema_short_turn_type: "", short_distance_from_last_turn: 0,
+            position_short: "", ema_long_value: 0.0, ema_long_slope_value: 0.0, ema_long_slope_direction: "",
+            is_ema_long_turn_type: "", long_distance_from_last_turn: 0, position_long: "",
+            is_ema_cut_type: "", distance_from_cut_point: 0, previous_color_back1: "",
+            previous_color_back3: "", is_ema_short_turn_type_back1: "", is_ema_short_turn_type_back2: "",
+            is_ema_short_turn_type_back3: "", is_ema_short_turn_type_back4: "",
+            ema_above: "LongAbove", // ตั้งค่าให้เป็น Put
+            ema_above_diff: -10.0,
+        };
+        mock_analysis.push(analysis);
+
+        let action = get_action_by_simple(&mock_analysis, 0);
+        assert_eq!(action, "put");
+    }
+
+    #[test]
+    fn test_get_action_out_of_bounds() {
+        let empty_analysis: Vec<EmaAnalysis> = vec![];
+        let action = get_action_by_simple(&empty_analysis, 99);
+        assert_eq!(action, "none");
+    }
+}
