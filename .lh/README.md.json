@@ -3,7 +3,7 @@
     "activeCommit": 0,
     "commits": [
         {
-            "activePatchIndex": 2,
+            "activePatchIndex": 3,
             "patches": [
                 {
                     "date": 1763724812796,
@@ -16,6 +16,10 @@
                 {
                     "date": 1766883260089,
                     "content": "Index: \n===================================================================\n--- \n+++ \n@@ -6,4 +6,8 @@\n \r\n let analysis = analyze_ema(&candles, &ema_s, &ema_l);\r\n \r\n println!(\"{:#?}\", analysis[50]);\r\n+\"# insicator_math\" \r\n+# indicator_math\r\n+\r\n+เพิ่ม get_action_by_simple \r\n"
+                },
+                {
+                    "date": 1766883682066,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -1,13 +1,41 @@\n-# indicator_math\r\n+# Indicator Math\r\n \r\n-Rust technical analysis library: SMA, EMA, WMA, HMA, EHMA, MACD\r\n-let ema_s = ema(&candles, 5);\r\n-let ema_l = ema(&candles, 20);\r\n+A Rust library for technical analysis indicators (SMA, EMA, WMA, HMA, MACD) and automated trend analysis.\r\n \r\n-let analysis = analyze_ema(&candles, &ema_s, &ema_l);\r\n+## Usage\r\n \r\n-println!(\"{:#?}\", analysis[50]);\r\n-\"# insicator_math\" \r\n-# indicator_math\r\n+Add this to your `Cargo.toml`:\r\n \r\n-เพิ่ม get_action_by_simple \r\n+```toml\r\n+[dependencies]\r\n+indicator_math = \"0.6.4\"\r\n+\r\n+\r\n+Example: Getting Trading Actions\r\n+You can use the get_action_by_simple function to determine whether to Call or Put based on the EMA analysis results.\r\n+\r\n+use indicator_math::{Candle, analyze_ema, get_action_by_simple};\r\n+\r\n+fn main() {\r\n+    // 1. Prepare your candle data\r\n+    let candles = vec![\r\n+        Candle { time: 1735344000, open: 150.0, high: 155.0, low: 149.0, close: 152.0 },\r\n+        // ... add more candles (at least enough to satisfy your EMA period)\r\n+    ];\r\n+\r\n+    // 2. Run the analysis (Short Period: 10, Long Period: 20)\r\n+    let analysis_results = analyze_ema(&candles, 10, 20);\r\n+\r\n+    // 3. Get action for the latest data point\r\n+    if !analysis_results.is_empty() {\r\n+        let last_index = analysis_results.len() - 1;\r\n+        let action = get_action_by_simple(&analysis_results, last_index);\r\n+\r\n+        match action {\r\n+            \"call\" => println!(\"🚀 Signal: CALL (Short EMA is above Long EMA)\"),\r\n+            \"put\"  => println!(\"🔻 Signal: PUT (Long EMA is above Short EMA)\"),\r\n+            \"hold\" => println!(\"↔️ Signal: HOLD (Neutral)\"),\r\n+            _      => println!(\"No signal available\"),\r\n+        }\r\n+    }\r\n+}\n\\ No newline at end of file\n"
                 }
             ],
             "date": 1763724812796,

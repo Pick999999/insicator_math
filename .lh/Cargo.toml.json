@@ -3,7 +3,7 @@
     "activeCommit": 0,
     "commits": [
         {
-            "activePatchIndex": 10,
+            "activePatchIndex": 11,
             "patches": [
                 {
                     "date": 1763724773133,
@@ -48,6 +48,10 @@
                 {
                     "date": 1766882850329,
                     "content": "Index: \n===================================================================\n--- \n+++ \n@@ -1,7 +1,7 @@\n [package]\n name = \"indicator_math\"\n-version = \"0.6.2\"\n+version = \"0.6.3\"\n edition = \"2021\"\n \n description = \"A technical analysis indicator library for Rust: SMA, EMA, WMA, HMA, EHMA, MACD and more.\"\n license = \"MIT\"\n"
+                },
+                {
+                    "date": 1766883682065,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -1,7 +1,7 @@\n [package]\n name = \"indicator_math\"\n-version = \"0.6.3\"\n+version = \"0.6.4\"\n edition = \"2021\"\n \n description = \"A technical analysis indicator library for Rust: SMA, EMA, WMA, HMA, EHMA, MACD and more.\"\n license = \"MIT\"\n"
                 }
             ],
             "date": 1763724773132,
