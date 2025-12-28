@@ -3,7 +3,7 @@
     "activeCommit": 0,
     "commits": [
         {
-            "activePatchIndex": 6,
+            "activePatchIndex": 8,
             "patches": [
                 {
                     "date": 1763724812772,
@@ -32,6 +32,14 @@
                 {
                     "date": 1763803901827,
                     "content": "Index: \n===================================================================\n--- \n+++ \n@@ -350,11 +350,15 @@\n                 else if candles[i - 1].close < candles[i - 1].open { \"Red\" }\n                 else { \"Equal\" },\n \n             previous_color_back3:\n-                if candles[i - 3].close > candles[i - 3].open { \"Green\" }\n-                else if candles[i - 3].close < candles[i - 3].open { \"Red\" }\n-                else { \"Equal\" },\n+                if i >= 3 {\n+                    if candles[i - 3].close > candles[i - 3].open { \"Green\" }\n+                    else if candles[i - 3].close < candles[i - 3].open { \"Red\" }\n+                    else { \"Equal\" }\n+                } else {\n+                    \"Unknown\"\n+                },\n \n             is_ema_short_turn_type_back1: back_turn(&short_turn_list, i, 1),\n             is_ema_short_turn_type_back2: back_turn(&short_turn_list, i, 2),\n             is_ema_short_turn_type_back3: back_turn(&short_turn_list, i, 3),\n"
+                },
+                {
+                    "date": 1764460997148,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -264,10 +264,10 @@\n // Main Analysis Function\n // ============================================================\n \n pub fn analyze_ema(candles: &[Candle], short_p: usize, long_p: usize) -> Vec<EmaAnalysis> {\n-    let ema_short = ema(candles, short_p);\n-    let ema_long = ema(candles, long_p);\n+    let ema_short = hma(candles, short_p);\n+    let ema_long = hma(candles, long_p);\n \n     let mut out = vec![];\n \n     let mut last_turn_short = 0;\n"
+                },
+                {
+                    "date": 1766882840285,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -370,4 +370,25 @@\n     }\n \n     out\n }\n+\n+// ============================================================\n+// Action Logic by Index\n+// ============================================================\n+\n+pub fn get_action_by_simple(results: &[EmaAnalysis], index: usize) -> &'static str {\n+    // 1. ตรวจสอบก่อนว่า Index ที่ส่งมามีอยู่ใน Vec หรือไม่ เพื่อป้องกันโปรแกรม Crash (Out of bounds)\n+    if let Some(analysis) = results.get(index) {\n+        \n+        // 2. เช็คเงื่อนไขจาก field ema_above\n+        match analysis.ema_above {\n+            \"ShortAbove\" => \"call\",\n+            \"LongAbove\"  => \"put\",\n+            _            => \"hold\", // กรณี Equal หรือค่าอื่นๆ\n+        }\n+        \n+    } else {\n+        // กรณีหา Index ไม่เจอ\n+        \"none\"\n+    }\n+}\n\\ No newline at end of file\n"
                 }
             ],
             "date": 1763724812772,

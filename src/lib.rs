@@ -265,8 +265,8 @@ pub struct EmaAnalysis {
 // ============================================================
 
 pub fn analyze_ema(candles: &[Candle], short_p: usize, long_p: usize) -> Vec<EmaAnalysis> {
-    let ema_short = ema(candles, short_p);
-    let ema_long = ema(candles, long_p);
+    let ema_short = hma(candles, short_p);
+    let ema_long = hma(candles, long_p);
 
     let mut out = vec![];
 
@@ -370,4 +370,25 @@ pub fn analyze_ema(candles: &[Candle], short_p: usize, long_p: usize) -> Vec<Ema
     }
 
     out
+}
+
+// ============================================================
+// Action Logic by Index
+// ============================================================
+
+pub fn get_action_by_simple(results: &[EmaAnalysis], index: usize) -> &'static str {
+    // 1. ตรวจสอบก่อนว่า Index ที่ส่งมามีอยู่ใน Vec หรือไม่ เพื่อป้องกันโปรแกรม Crash (Out of bounds)
+    if let Some(analysis) = results.get(index) {
+        
+        // 2. เช็คเงื่อนไขจาก field ema_above
+        match analysis.ema_above {
+            "ShortAbove" => "call",
+            "LongAbove"  => "put",
+            _            => "hold", // กรณี Equal หรือค่าอื่นๆ
+        }
+        
+    } else {
+        // กรณีหา Index ไม่เจอ
+        "none"
+    }
 }

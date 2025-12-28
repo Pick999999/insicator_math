@@ -3,7 +3,7 @@
     "activeCommit": 0,
     "commits": [
         {
-            "activePatchIndex": 7,
+            "activePatchIndex": 10,
             "patches": [
                 {
                     "date": 1763724773133,
@@ -36,6 +36,18 @@
                 {
                     "date": 1763803920508,
                     "content": "Index: \n===================================================================\n--- \n+++ \n@@ -1,7 +1,7 @@\n [package]\n name = \"indicator_math\"\n-version = \"0.5.0\"\n+version = \"0.6.0\"\n edition = \"2021\"\n \n description = \"A technical analysis indicator library for Rust: SMA, EMA, WMA, HMA, EHMA, MACD and more.\"\n license = \"MIT\"\n"
+                },
+                {
+                    "date": 1763951780960,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -1,7 +1,7 @@\n [package]\n name = \"indicator_math\"\n-version = \"0.6.0\"\n+version = \"0.6.1\"\n edition = \"2021\"\n \n description = \"A technical analysis indicator library for Rust: SMA, EMA, WMA, HMA, EHMA, MACD and more.\"\n license = \"MIT\"\n"
+                },
+                {
+                    "date": 1764460997131,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -1,7 +1,7 @@\n [package]\n name = \"indicator_math\"\n-version = \"0.6.1\"\n+version = \"0.6.2\"\n edition = \"2021\"\n \n description = \"A technical analysis indicator library for Rust: SMA, EMA, WMA, HMA, EHMA, MACD and more.\"\n license = \"MIT\"\n"
+                },
+                {
+                    "date": 1766882850329,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -1,7 +1,7 @@\n [package]\n name = \"indicator_math\"\n-version = \"0.6.2\"\n+version = \"0.6.3\"\n edition = \"2021\"\n \n description = \"A technical analysis indicator library for Rust: SMA, EMA, WMA, HMA, EHMA, MACD and more.\"\n license = \"MIT\"\n"
                 }
             ],
             "date": 1763724773132,
