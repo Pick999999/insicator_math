@@ -3,7 +3,7 @@
     "activeCommit": 0,
     "commits": [
         {
-            "activePatchIndex": 11,
+            "activePatchIndex": 12,
             "patches": [
                 {
                     "date": 1763724773133,
@@ -52,6 +52,10 @@
                 {
                     "date": 1766883682065,
                     "content": "Index: \n===================================================================\n--- \n+++ \n@@ -1,7 +1,7 @@\n [package]\n name = \"indicator_math\"\n-version = \"0.6.3\"\n+version = \"0.6.4\"\n edition = \"2021\"\n \n description = \"A technical analysis indicator library for Rust: SMA, EMA, WMA, HMA, EHMA, MACD and more.\"\n license = \"MIT\"\n"
+                },
+                {
+                    "date": 1766904875597,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -1,10 +1,10 @@\n [package]\n name = \"indicator_math\"\n-version = \"0.6.4\"\n+version = \"0.6.5\"\n edition = \"2021\"\n \n-description = \"A technical analysis indicator library for Rust: SMA, EMA, WMA, HMA, EHMA, MACD and more.\"\n+description = \"เพิ่มการ analysis ให้เลือก ema,hma หรืออื่นๆ A technical analysis indicator library for Rust: SMA, EMA, WMA, HMA, EHMA, MACD and more.\"\n license = \"MIT\"\n repository = \"https://github.com/Pick999999/indicator_math\"\n documentation = \"https://docs.rs/indicator_math\"\n homepage = \"https://github.com/Pick999999/indicator_math\"\n"
                 }
             ],
             "date": 1763724773132,
