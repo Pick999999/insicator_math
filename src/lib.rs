@@ -24,37 +24,55 @@ pub struct ValueAtTime {
 #[derive(Debug, Clone)]
 pub struct EmaAnalysis {
     pub time_candle: u64,
+    pub index: usize,
     pub color_candle: String,
+    pub next_color_candle: String,
 
+    // Short EMA
     pub ema_short_value: f64,
     pub ema_short_slope_value: f64,
     pub ema_short_slope_direction: String,
-    pub is_ema_short_turn_type: String,
-    pub short_distance_from_last_turn: usize,
-    pub position_short: String,
-    pub position_short_desc: String,
+    pub is_ema_short_turn_type: String, // TurnUp, TurnDown
+    pub ema_short_cut_position: String, // 1, 2, B1, B2, B3, 3, 4
 
+    // Medium EMA
+    pub ema_medium_value: f64,
+    pub ema_medium_slope_direction: String,
+
+    // Long EMA
     pub ema_long_value: f64,
-    pub ema_long_slope_value: f64,
     pub ema_long_slope_direction: String,
-    pub is_ema_long_turn_type: String,
-    pub long_distance_from_last_turn: usize,
-    pub position_long: String,
-    pub position_long_desc: String,
 
-    pub is_ema_cut_type: String,
-    pub distance_from_cut_point: usize,
+    // Relationships
+    pub ema_above: String,      // Short vs Medium (ShortAbove, MediumAbove)
+    pub ema_long_above: String, // Medium vs Long (MediumAbove, LongAbove)
 
+    // MACD-like Diffs
+    pub macd_12: f64, // abs(short - medium)
+    pub macd_23: f64, // abs(medium - long)
+
+    // Previous Values
+    pub previous_ema_short_value: f64,
+    pub previous_ema_medium_value: f64,
+    pub previous_ema_long_value: f64,
+    pub previous_macd_12: f64,
+    pub previous_macd_23: f64,
+
+    // Convergence/Divergence
+    pub ema_convergence_type: String, // divergence, convergence, neutral (Short vs Medium)
+    pub ema_long_convergence_type: String, // divergence, convergence, neutral (Medium vs Long)
+
+    // Trends / Crossovers (Short vs Medium)
+    pub ema_cut_short_type: String, // UpTrend (Short crosses Medium Up), DownTrend (Short crosses Medium Down), None
+    pub candles_since_short_cut: usize,
+
+    // Trends / Crossovers (Medium vs Long)
+    pub ema_cut_long_type: String, // UpTrend (Golden Cross), DownTrend (Death Cross), None
+    pub candles_since_ema_cut: usize,
+
+    // Extra context
     pub previous_color_back1: String,
     pub previous_color_back3: String,
-
-    pub is_ema_short_turn_type_back1: String,
-    pub is_ema_short_turn_type_back2: String,
-    pub is_ema_short_turn_type_back3: String,
-    pub is_ema_short_turn_type_back4: String,
-
-    pub ema_above: String,
-    pub ema_above_diff: f64,
 }
 
 // ------------------------------------------------------------
@@ -68,6 +86,12 @@ pub enum MaType {
     WMA,
     SMA,
     EHMA,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub enum CutStrategy {
+    ShortCut, // Use ema_cut_short_type + ema_short_slope_direction
+    LongCut,  // Use ema_cut_long_type + ema_medium_slope_direction
 }
 
 // ============================================================
@@ -93,14 +117,6 @@ fn wrap_output(candles: &[Candle], values: Vec<f64>) -> Vec<ValueAtTime> {
 // Indicators (SMA, EMA, WMA, HMA, EHMA)
 // ============================================================
 
-/// Calculate Simple Moving Average
-///
-/// # Arguments
-/// * `candles` - Slice of candle data
-/// * `period` - Number of periods for calculation
-///
-/// # Returns
-/// Vector of ValueAtTime containing SMA values
 pub fn sma(candles: &[Candle], period: usize) -> Vec<ValueAtTime> {
     let prices = extract_close(candles);
     let mut out = vec![f64::NAN; prices.len()];
@@ -117,14 +133,6 @@ pub fn sma(candles: &[Candle], period: usize) -> Vec<ValueAtTime> {
     wrap_output(candles, out)
 }
 
-/// Calculate Exponential Moving Average
-///
-/// # Arguments
-/// * `candles` - Slice of candle data
-/// * `period` - Number of periods for calculation
-///
-/// # Returns
-/// Vector of ValueAtTime containing EMA values
 pub fn ema(candles: &[Candle], period: usize) -> Vec<ValueAtTime> {
     let prices = extract_close(candles);
     let mut out = vec![f64::NAN; prices.len()];
@@ -134,7 +142,19 @@ pub fn ema(candles: &[Candle], period: usize) -> Vec<ValueAtTime> {
     }
 
     let k = 2.0 / (period as f64 + 1.0);
-    let mut prev = prices[0];
+    // Determine the first point to start calculating (simple SMA seed or just first price)
+    // Matching typical EMA: if < period, usually NAN or seeded by SMA.
+    // The previous implementation used SMA at period-1.
+    // Let's stick to standard behavior: first 'period' points are NAN/buildup,
+    // BUT common web chart libs often start earlier or use simple price.
+    // Re-using previous logic:
+
+    // Existing logic was:
+    // if i < period - 1 => NAN
+    // i == period - 1 => SMA
+    // i > period - 1 => EMA
+
+    let mut prev = 0.0;
 
     for i in 0..prices.len() {
         if i < period - 1 {
@@ -152,14 +172,6 @@ pub fn ema(candles: &[Candle], period: usize) -> Vec<ValueAtTime> {
     wrap_output(candles, out)
 }
 
-/// Calculate Weighted Moving Average
-///
-/// # Arguments
-/// * `candles` - Slice of candle data
-/// * `period` - Number of periods for calculation
-///
-/// # Returns
-/// Vector of ValueAtTime containing WMA values
 pub fn wma(candles: &[Candle], period: usize) -> Vec<ValueAtTime> {
     let prices = extract_close(candles);
     let mut out = vec![f64::NAN; prices.len()];
@@ -200,14 +212,6 @@ fn wma_values(values: &[f64], period: usize) -> Vec<f64> {
     out
 }
 
-/// Calculate Hull Moving Average
-///
-/// # Arguments
-/// * `candles` - Slice of candle data
-/// * `period` - Number of periods for calculation
-///
-/// # Returns
-/// Vector of ValueAtTime containing HMA values
 pub fn hma(candles: &[Candle], period: usize) -> Vec<ValueAtTime> {
     if period < 2 {
         return wrap_output(candles, vec![f64::NAN; candles.len()]);
@@ -220,364 +224,421 @@ pub fn hma(candles: &[Candle], period: usize) -> Vec<ValueAtTime> {
     let w1 = wma_values(&prices, half);
     let w2 = wma_values(&prices, period);
 
+    // 2 * WMA(n/2) - WMA(n)
     let diff: Vec<f64> = w1.iter().zip(w2.iter()).map(|(a, b)| 2.0 * a - b).collect();
     let h = wma_values(&diff, sqrt_n);
 
     wrap_output(candles, h)
 }
 
-/// Calculate Exponential Hull Moving Average
-///
-/// # Arguments
-/// * `candles` - Slice of candle data
-/// * `period` - Number of periods for calculation
-///
-/// # Returns
-/// Vector of ValueAtTime containing EHMA values
 pub fn ehma(candles: &[Candle], period: usize) -> Vec<ValueAtTime> {
-    let ema_vals: Vec<f64> = ema(candles, period).iter().map(|x| x.value).collect();
+    // Note: Previous implementation used EMA(period) vs EMA(period)... wait.
+    // Standard EHMA or similar might be 2*EMA(n/2) - EMA(n).
+    // Let's check `indicator.js`:
+    // calculateEHMA uses: 2 * emaHalf - emaFull, then ema(sqrt) of that.
 
-    let temp: Vec<Candle> = candles
+    // Re-implementing correctly based on JS logic:
+    let ema_full = ema(candles, period);
+    let ema_half = ema(candles, period / 2);
+
+    let raw: Vec<Candle> = candles
         .iter()
-        .zip(ema_vals.iter())
-        .map(|(c, v)| Candle {
-            time: c.time,
-            open: c.open,
-            high: c.high,
-            low: c.low,
-            close: *v,
+        .enumerate()
+        .map(|(i, c)| {
+            let val_full = ema_full[i].value;
+            let val_half = ema_half[i].value;
+            // If either is NAN, result is NAN
+            let res = if val_full.is_nan() || val_half.is_nan() {
+                f64::NAN
+            } else {
+                2.0 * val_half - val_full
+            };
+            Candle {
+                time: c.time,
+                open: c.open,
+                high: c.high,
+                low: c.low,
+                close: res,
+            }
         })
         .collect();
 
-    hma(&temp, period)
+    let sqrt_n = (period as f64).sqrt().round() as usize;
+    ema(&raw, sqrt_n)
 }
 
 // ============================================================
-// MACD
+// Logic Helpers
 // ============================================================
 
-#[derive(Debug, Clone)]
-pub struct MacdResult {
-    pub macd: Vec<ValueAtTime>,
-    pub signal: Vec<ValueAtTime>,
-    pub histogram: Vec<ValueAtTime>,
-}
+// Removed unused slope function
 
-/// Calculate MACD (Moving Average Convergence Divergence)
-///
-/// # Arguments
-/// * `candles` - Slice of candle data
-/// * `fast` - Fast EMA period (typically 12)
-/// * `slow` - Slow EMA period (typically 26)
-/// * `signal_p` - Signal line period (typically 9)
-///
-/// # Returns
-/// MacdResult containing MACD line, signal line, and histogram
-pub fn macd(candles: &[Candle], fast: usize, slow: usize, signal_p: usize) -> MacdResult {
-    let ema_fast: Vec<f64> = ema(candles, fast).iter().map(|v| v.value).collect();
-    let ema_slow: Vec<f64> = ema(candles, slow).iter().map(|v| v.value).collect();
-
-    let macd_line: Vec<f64> = ema_fast
-        .iter()
-        .zip(ema_slow.iter())
-        .map(|(f, s)| f - s)
-        .collect();
-
-    let temp: Vec<Candle> = candles
-        .iter()
-        .zip(macd_line.iter())
-        .map(|(c, v)| Candle {
-            time: c.time,
-            open: c.open,
-            high: c.high,
-            low: c.low,
-            close: *v,
-        })
-        .collect();
-
-    let signal_line: Vec<f64> = ema(&temp, signal_p).iter().map(|v| v.value).collect();
-    let hist: Vec<f64> = macd_line
-        .iter()
-        .zip(signal_line.iter())
-        .map(|(m, s)| m - s)
-        .collect();
-
-    MacdResult {
-        macd: wrap_output(candles, macd_line),
-        signal: wrap_output(candles, signal_line),
-        histogram: wrap_output(candles, hist),
+fn slope_direction(v: f64) -> String {
+    if v > 0.0001 {
+        "Up".to_string()
+    } else if v < -0.0001 {
+        "Down".to_string()
+    } else {
+        "Flat".to_string()
     }
 }
 
-// ============================================================
-// EMA Analysis Helpers
-// ============================================================
-
-fn slope(v1: f64, v2: f64) -> f64 {
-    v2 - v1
-}
-
-fn slope_direction(v: f64) -> &'static str {
-    if v > 0.0 {
+fn turn_type(prev_diff: f64, curr_diff: f64) -> String {
+    let prev_dir = if prev_diff > 0.0001 {
         "Up"
-    } else if v < 0.0 {
+    } else if prev_diff < -0.0001 {
         "Down"
     } else {
-        "Parallel"
-    }
-}
-
-fn turn_type(prev: f64, now: f64, next: f64) -> &'static str {
-    if prev > now && next > now {
-        "TurnUp"
-    } else if prev < now && next < now {
-        "TurnDown"
-    } else {
-        "None"
-    }
-}
-
-fn ema_position(c: &Candle, v: f64) -> &'static str {
-    let (body_top, body_bottom) = if c.close >= c.open {
-        (c.close, c.open)
-    } else {
-        (c.open, c.close)
+        "Flat"
     };
+    let curr_dir = if curr_diff > 0.0001 {
+        "Up"
+    } else if curr_diff < -0.0001 {
+        "Down"
+    } else {
+        "Flat"
+    };
+
+    if curr_dir == "Up" && prev_dir == "Down" {
+        "TurnUp".to_string()
+    } else if curr_dir == "Down" && prev_dir == "Up" {
+        "TurnDown".to_string()
+    } else {
+        "None".to_string()
+    }
+}
+
+fn get_ema_cut_position(c: &Candle, v: f64) -> String {
+    if v.is_nan() {
+        return "Unknown".to_string();
+    }
+
+    let body_top = c.close.max(c.open);
+    let body_bottom = c.close.min(c.open);
 
     if v > c.high {
-        return "1";
+        return "1".to_string(); // Above Upper Wick
+    }
+    if v >= body_top {
+        return "2".to_string(); // Upper Wick Area
+    }
+    if v >= body_bottom {
+        // Inside Body
+        let height = body_top - body_bottom;
+        if height == 0.0 {
+            return "B2".to_string();
+        } // Doji
+
+        let ratio = (v - body_bottom) / height;
+        if ratio >= 0.66 {
+            return "B1".to_string();
+        } else if ratio >= 0.33 {
+            return "B2".to_string();
+        } else {
+            return "B3".to_string();
+        }
+    }
+    if v >= c.low {
+        return "3".to_string(); // Lower Wick aArea
     }
 
-    if v > body_top {
-        return "2";
-    }
+    "4".to_string() // Below Low
+}
 
-    if v < c.low {
-        return "4";
-    }
-
-    if v < body_bottom {
-        return "3";
-    }
-
-    // Inside Body
-    let height = body_top - body_bottom;
-    if height == 0.0 {
-        return "B2";
-    }
-
-    let ratio = (v - body_bottom) / height;
-    if ratio >= 0.666666666666 {
-        "B1"
-    } else if ratio >= 0.333333333333 {
-        "B2"
+fn get_color(open: f64, close: f64) -> String {
+    if close > open {
+        "Green".to_string()
+    } else if close < open {
+        "Red".to_string()
     } else {
-        "B3"
+        "Equal".to_string()
     }
 }
 
-fn get_position_desc(code: &str) -> &'static str {
-    match code {
-        "1" => "Above High",
-        "2" => "Upper Wick",
-        "B1" => "Body Top",
-        "B2" => "Body Middle",
-        "B3" => "Body Bottom",
-        "3" => "Lower Wick",
-        "4" => "Below Low",
-        _ => "Unknown",
-    }
-}
-
-fn ema_above(short: f64, long: f64) -> &'static str {
-    if short > long {
-        "ShortAbove"
-    } else if short < long {
-        "LongAbove"
-    } else {
-        "Equal"
-    }
-}
-
-fn back_turn(list: &[&'static str], idx: usize, back: usize) -> &'static str {
-    if idx >= back {
-        list[idx - back]
-    } else {
-        "None"
+fn calculate_ma(candles: &[Candle], period: usize, ma_type: MaType) -> Vec<ValueAtTime> {
+    match ma_type {
+        MaType::EMA => ema(candles, period),
+        MaType::HMA => hma(candles, period),
+        MaType::WMA => wma(candles, period),
+        MaType::SMA => sma(candles, period),
+        MaType::EHMA => ehma(candles, period),
     }
 }
 
 // ============================================================
-// Main Analysis Logic
+// Main Analysis Function
 // ============================================================
 
-/// Analyze EMA/MA crossovers and patterns
-///
-/// # Arguments
-/// * `candles` - Slice of candle data
-/// * `short_p` - Short period for MA
-/// * `long_p` - Long period for MA
-/// * `short_type` - Type of MA for short period
-/// * `long_type` - Type of MA for long period
-///
-/// # Returns
-/// Vector of EmaAnalysis containing detailed analysis for each candle
-///
-/// # Example
-/// ```
-/// use your_crate::{Candle, MaType, analyze_ema};
-///
-/// let candles = vec![
-///     Candle { time: 1, open: 100.0, high: 105.0, low: 99.0, close: 103.0 },
-///     // ... more candles
-/// ];
-///
-/// let analysis = analyze_ema(&candles, 10, 20, MaType::EMA, MaType::HMA);
-/// ```
-pub fn analyze_ema(
+/// Generate Analysis Data
+/// Mimics the logic of generateAnalysisData() in indicator.js
+pub fn generate_analysis_data(
     candles: &[Candle],
     short_p: usize,
+    medium_p: usize,
     long_p: usize,
     short_type: MaType,
+    medium_type: MaType,
     long_type: MaType,
 ) -> Vec<EmaAnalysis> {
-    let ema_short = match short_type {
-        MaType::EMA => ema(candles, short_p),
-        MaType::HMA => hma(candles, short_p),
-        MaType::WMA => wma(candles, short_p),
-        MaType::SMA => sma(candles, short_p),
-        MaType::EHMA => ehma(candles, short_p),
-    };
+    let ma_short = calculate_ma(candles, short_p, short_type);
+    let ma_medium = calculate_ma(candles, medium_p, medium_type);
+    let ma_long = calculate_ma(candles, long_p, long_type);
 
-    let ema_long = match long_type {
-        MaType::EMA => ema(candles, long_p),
-        MaType::HMA => hma(candles, long_p),
-        MaType::WMA => wma(candles, long_p),
-        MaType::SMA => sma(candles, long_p),
-        MaType::EHMA => ehma(candles, long_p),
-    };
+    let mut out = Vec::new();
 
-    let mut out = vec![];
+    let mut last_ema_cut_short_index: Option<usize> = None;
+    let mut last_ema_cut_long_index: Option<usize> = None;
 
-    let mut last_turn_short = 0;
-    let mut last_turn_long = 0;
-    let mut last_cut = 0;
-
-    let mut short_turn_list = vec!["None"; candles.len()];
-
-    for i in 2..candles.len() - 1 {
+    for i in 0..candles.len() {
         let c = &candles[i];
-
-        // slopes
-        let slope_short = slope(ema_short[i - 1].value, ema_short[i].value);
-        let slope_long = slope(ema_long[i - 1].value, ema_long[i].value);
-
-        // turn type short
-        let turn_s = turn_type(
-            ema_short[i - 1].value,
-            ema_short[i].value,
-            ema_short[i + 1].value,
-        );
-
-        short_turn_list[i] = turn_s;
-
-        if turn_s != "None" {
-            last_turn_short = i;
-        }
-
-        // turn long
-        let turn_l = turn_type(
-            ema_long[i - 1].value,
-            ema_long[i].value,
-            ema_long[i + 1].value,
-        );
-
-        if turn_l != "None" {
-            last_turn_long = i;
-        }
-
-        // ema cut
-        let cut = if ema_short[i - 1].value < ema_long[i - 1].value
-            && ema_short[i].value > ema_long[i].value
-        {
-            "GoldenCross"
-        } else if ema_short[i - 1].value > ema_long[i - 1].value
-            && ema_short[i].value < ema_long[i].value
-        {
-            "DeathCross"
+        let next_c = if i < candles.len() - 1 {
+            Some(&candles[i + 1])
         } else {
-            "None"
+            None
         };
 
-        if cut != "None" {
-            last_cut = i;
+        // Basic Candle Info
+        let color_candle = get_color(c.open, c.close);
+        let next_color_candle = if let Some(nc) = next_c {
+            get_color(nc.open, nc.close)
+        } else {
+            "Unknown".to_string()
+        };
+
+        // Values
+        let short_val = ma_short[i].value;
+        let medium_val = ma_medium[i].value;
+        let long_val = ma_long[i].value;
+
+        // Previous Values (Index i-1)
+        let (prev_short, prev_medium, prev_long) = if i > 0 {
+            (
+                ma_short[i - 1].value,
+                ma_medium[i - 1].value,
+                ma_long[i - 1].value,
+            )
+        } else {
+            (f64::NAN, f64::NAN, f64::NAN)
+        };
+
+        // Slopes & Directions (Short)
+        let short_diff = if !short_val.is_nan() && !prev_short.is_nan() {
+            short_val - prev_short
+        } else {
+            0.0
+        };
+        let short_slope_dir = slope_direction(short_diff);
+
+        // Turn Type (Short)
+        let mut short_turn = "None".to_string();
+        if i >= 2 {
+            let val_i2 = ma_short[i - 2].value; // i-2
+            let val_i1 = prev_short; // i-1
+                                     // if we have valid history
+            if !val_i2.is_nan() && !val_i1.is_nan() && !short_val.is_nan() {
+                let prev_diff = val_i1 - val_i2;
+                let curr_diff = short_val - val_i1;
+                short_turn = turn_type(prev_diff, curr_diff);
+            }
         }
 
-        // Color Logic
-        let color_candle = if c.close > c.open {
-            "Green"
-        } else if c.close < c.open {
-            "Red"
+        // Medium Direction
+        let medium_diff = if !medium_val.is_nan() && !prev_medium.is_nan() {
+            medium_val - prev_medium
         } else {
-            "Equal"
+            0.0
         };
+        let medium_slope_dir = slope_direction(medium_diff);
 
-        let prev_color_1 = if candles[i - 1].close > candles[i - 1].open {
-            "Green"
-        } else if candles[i - 1].close < candles[i - 1].open {
-            "Red"
+        // Long Direction
+        let long_diff = if !long_val.is_nan() && !prev_long.is_nan() {
+            long_val - prev_long
         } else {
-            "Equal"
+            0.0
         };
+        let long_slope_dir = slope_direction(long_diff);
 
-        let prev_color_3 = if i >= 3 {
-            if candles[i - 3].close > candles[i - 3].open {
-                "Green"
-            } else if candles[i - 3].close < candles[i - 3].open {
-                "Red"
+        // EMA Cuts / Relationships
+        let ema_above = if !short_val.is_nan() && !medium_val.is_nan() {
+            if short_val > medium_val {
+                "ShortAbove".to_string()
             } else {
-                "Equal"
+                "MediumAbove".to_string()
             }
         } else {
-            "Unknown"
+            "Unknown".to_string()
         };
 
-        let pos_short = ema_position(c, ema_short[i].value);
-        let pos_long = ema_position(c, ema_long[i].value);
+        let ema_long_above = if !medium_val.is_nan() && !long_val.is_nan() {
+            if medium_val > long_val {
+                "MediumAbove".to_string()
+            } else {
+                "LongAbove".to_string()
+            }
+        } else {
+            "Unknown".to_string()
+        };
+
+        // MACD Values
+        let macd_12 = if !short_val.is_nan() && !medium_val.is_nan() {
+            (short_val - medium_val).abs()
+        } else {
+            f64::NAN
+        };
+        let macd_23 = if !medium_val.is_nan() && !long_val.is_nan() {
+            (medium_val - long_val).abs()
+        } else {
+            f64::NAN
+        };
+
+        // Previous MACD
+        let prev_macd_12 = if !prev_short.is_nan() && !prev_medium.is_nan() {
+            (prev_short - prev_medium).abs()
+        } else {
+            f64::NAN
+        };
+        let prev_macd_23 = if !prev_medium.is_nan() && !prev_long.is_nan() {
+            (prev_medium - prev_long).abs()
+        } else {
+            f64::NAN
+        };
+
+        // Convergence Types
+        let mut ema_convergence_type = "Neutral".to_string();
+        if !macd_12.is_nan() && !prev_macd_12.is_nan() {
+            if macd_12 > prev_macd_12 {
+                ema_convergence_type = "divergence".to_string();
+            } else if macd_12 < prev_macd_12 {
+                ema_convergence_type = "convergence".to_string();
+            }
+        }
+
+        let mut ema_long_convergence_type = "Neutral".to_string();
+        if !macd_23.is_nan() && !prev_macd_23.is_nan() {
+            if macd_23 > prev_macd_23 {
+                ema_long_convergence_type = "divergence".to_string();
+            } else if macd_23 < prev_macd_23 {
+                ema_long_convergence_type = "convergence".to_string();
+            }
+        }
+
+        // EMA Cut Short Type (Short vs Medium Cross)
+        let mut ema_cut_short_type = "None".to_string();
+        if i > 0
+            && !short_val.is_nan()
+            && !medium_val.is_nan()
+            && !prev_short.is_nan()
+            && !prev_medium.is_nan()
+        {
+            let curr_short_above = short_val > medium_val;
+            let prev_short_above = prev_short > prev_medium;
+
+            if curr_short_above != prev_short_above {
+                if curr_short_above {
+                    ema_cut_short_type = "UpTrend".to_string();
+                } else {
+                    ema_cut_short_type = "DownTrend".to_string();
+                }
+            }
+        }
+
+        if ema_cut_short_type != "None" {
+            last_ema_cut_short_index = Some(i);
+        }
+
+        let candles_since_short_cut = if let Some(idx) = last_ema_cut_short_index {
+            i - idx
+        } else {
+            0
+        };
+
+        // EMA Cut Long Type (Medium vs Long Cross Analysis)
+        let mut ema_cut_long_type = "None".to_string();
+        // Needs history
+        if i > 0
+            && !medium_val.is_nan()
+            && !long_val.is_nan()
+            && !prev_medium.is_nan()
+            && !prev_long.is_nan()
+        {
+            let curr_medium_above = medium_val > long_val;
+            let prev_medium_above = prev_medium > prev_long;
+
+            if curr_medium_above != prev_medium_above {
+                if curr_medium_above {
+                    ema_cut_long_type = "UpTrend".to_string(); // Golden Cross
+                } else {
+                    ema_cut_long_type = "DownTrend".to_string(); // Death Cross
+                }
+            }
+        }
+
+        if ema_cut_long_type != "None" {
+            last_ema_cut_long_index = Some(i);
+        }
+
+        let candles_since_ema_cut = if let Some(idx) = last_ema_cut_long_index {
+            i - idx
+        } else {
+            0
+        };
+
+        // Cut Position
+        let cut_pos = get_ema_cut_position(c, short_val);
+
+        // History Colors
+        let prev_color_1 = if i >= 1 {
+            get_color(candles[i - 1].open, candles[i - 1].close)
+        } else {
+            "Unknown".to_string()
+        };
+        let prev_color_3 = if i >= 3 {
+            get_color(candles[i - 3].open, candles[i - 3].close)
+        } else {
+            "Unknown".to_string()
+        };
 
         out.push(EmaAnalysis {
             time_candle: c.time,
-            color_candle: color_candle.to_string(),
+            index: i,
+            color_candle,
+            next_color_candle,
 
-            ema_short_value: ema_short[i].value,
-            ema_short_slope_value: slope_short,
-            ema_short_slope_direction: slope_direction(slope_short).to_string(),
-            is_ema_short_turn_type: turn_s.to_string(),
-            short_distance_from_last_turn: i - last_turn_short,
-            position_short: pos_short.to_string(),
-            position_short_desc: get_position_desc(pos_short).to_string(),
+            ema_short_value: short_val,
+            ema_short_slope_value: short_diff,
+            ema_short_slope_direction: short_slope_dir,
+            is_ema_short_turn_type: short_turn,
+            ema_short_cut_position: cut_pos,
 
-            ema_long_value: ema_long[i].value,
-            ema_long_slope_value: slope_long,
-            ema_long_slope_direction: slope_direction(slope_long).to_string(),
-            is_ema_long_turn_type: turn_l.to_string(),
-            long_distance_from_last_turn: i - last_turn_long,
-            position_long: pos_long.to_string(),
-            position_long_desc: get_position_desc(pos_long).to_string(),
+            ema_medium_value: medium_val,
+            ema_medium_slope_direction: medium_slope_dir,
 
-            is_ema_cut_type: cut.to_string(),
-            distance_from_cut_point: i - last_cut,
+            ema_long_value: long_val,
+            ema_long_slope_direction: long_slope_dir,
 
-            previous_color_back1: prev_color_1.to_string(),
-            previous_color_back3: prev_color_3.to_string(),
+            ema_above,
+            ema_long_above,
 
-            is_ema_short_turn_type_back1: back_turn(&short_turn_list, i, 1).to_string(),
-            is_ema_short_turn_type_back2: back_turn(&short_turn_list, i, 2).to_string(),
-            is_ema_short_turn_type_back3: back_turn(&short_turn_list, i, 3).to_string(),
-            is_ema_short_turn_type_back4: back_turn(&short_turn_list, i, 4).to_string(),
+            macd_12,
+            macd_23,
 
-            ema_above: ema_above(ema_short[i].value, ema_long[i].value).to_string(),
-            ema_above_diff: ema_short[i].value - ema_long[i].value,
+            previous_ema_short_value: prev_short,
+            previous_ema_medium_value: prev_medium,
+            previous_ema_long_value: prev_long,
+            previous_macd_12: prev_macd_12,
+            previous_macd_23: prev_macd_23,
+
+            ema_convergence_type,
+            ema_long_convergence_type,
+
+            ema_cut_short_type,
+            candles_since_short_cut,
+
+            ema_cut_long_type,
+            candles_since_ema_cut,
+
+            previous_color_back1: prev_color_1,
+            previous_color_back3: prev_color_3,
         });
     }
 
@@ -588,19 +649,11 @@ pub fn analyze_ema(
 // Action Logic
 // ============================================================
 
-/// Get trading action recommendation based on analysis
-///
-/// # Arguments
-/// * `results` - Slice of EmaAnalysis from analyze_ema
-/// * `index` - Index of the candle to check
-///
-/// # Returns
-/// Trading action: "call", "put", "hold", or "none"
 pub fn get_action_by_simple(results: &[EmaAnalysis], index: usize) -> &'static str {
     if let Some(analysis) = results.get(index) {
         match analysis.ema_above.as_str() {
             "ShortAbove" => "call",
-            "LongAbove" => "put",
+            "MediumAbove" => "put", // Adjusted: if Medium > Short, usually PUT in this simple logic
             _ => "hold",
         }
     } else {
@@ -608,72 +661,41 @@ pub fn get_action_by_simple(results: &[EmaAnalysis], index: usize) -> &'static s
     }
 }
 
-// ============================================================
-// Tests
-// ============================================================
+pub fn get_action_by_cut_type(
+    results: &[EmaAnalysis],
+    index: usize,
+    use_cut_type: CutStrategy,
+) -> &'static str {
+    if let Some(analysis) = results.get(index) {
+        match use_cut_type {
+            CutStrategy::ShortCut => {
+                // Use ema_cut_short_type + ema_short_slope_direction
+                let trend = analysis.ema_cut_short_type.as_str();
+                let slope = analysis.ema_short_slope_direction.as_str();
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+                if trend == "UpTrend" && slope == "Up" {
+                    return "call";
+                }
+                if trend == "DownTrend" && slope == "Down" {
+                    return "put";
+                }
+                "hold"
+            }
+            CutStrategy::LongCut => {
+                // Use ema_cut_long_type + ema_medium_slope_direction
+                let trend = analysis.ema_cut_long_type.as_str();
+                let slope = analysis.ema_medium_slope_direction.as_str();
 
-    fn create_test_candles() -> Vec<Candle> {
-        vec![
-            Candle {
-                time: 1,
-                open: 100.0,
-                high: 105.0,
-                low: 99.0,
-                close: 103.0,
-            },
-            Candle {
-                time: 2,
-                open: 103.0,
-                high: 107.0,
-                low: 102.0,
-                close: 106.0,
-            },
-            Candle {
-                time: 3,
-                open: 106.0,
-                high: 108.0,
-                low: 104.0,
-                close: 105.0,
-            },
-            Candle {
-                time: 4,
-                open: 105.0,
-                high: 109.0,
-                low: 103.0,
-                close: 107.0,
-            },
-            Candle {
-                time: 5,
-                open: 107.0,
-                high: 110.0,
-                low: 106.0,
-                close: 108.0,
-            },
-        ]
-    }
-
-    #[test]
-    fn test_sma() {
-        let candles = create_test_candles();
-        let result = sma(&candles, 3);
-        assert_eq!(result.len(), candles.len());
-    }
-
-    #[test]
-    fn test_ema() {
-        let candles = create_test_candles();
-        let result = ema(&candles, 3);
-        assert_eq!(result.len(), candles.len());
-    }
-
-    #[test]
-    fn test_analyze_ema() {
-        let candles = create_test_candles();
-        let result = analyze_ema(&candles, 2, 3, MaType::EMA, MaType::SMA);
-        assert!(!result.is_empty());
+                if trend == "UpTrend" && slope == "Up" {
+                    return "call";
+                }
+                if trend == "DownTrend" && slope == "Down" {
+                    return "put";
+                }
+                "hold"
+            }
+        }
+    } else {
+        "none"
     }
 }

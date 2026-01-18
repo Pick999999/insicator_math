@@ -1,12 +1,11 @@
 [package]
 name = "indicator_math"
-version = "0.6.7"
+version = "0.7.1"
 edition = "2021"
 
-description = "เพิ่มการ analysis ให้เลือก ema,hma หรืออื่นๆ A technical analysis indicator library for Rust: SMA, EMA, WMA, HMA, EHMA, MACD and more."
+description = "A technical analysis indicator library for Rust: SMA, EMA, WMA, HMA, EHMA, and Advanced Market Analysis."
 license = "MIT"
 repository = "https://github.com/Pick999999/indicator_math"
 documentation = "https://docs.rs/indicator_math"
 homepage = "https://github.com/Pick999999/indicator_math"
 readme = "README.md"
-
